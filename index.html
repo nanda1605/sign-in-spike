@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sign-in spike</title>
+    <meta name="theme-color" content="#0f766e" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Sign-in spike" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <style>
+      :root { color-scheme: light dark; font: 16px/1.4 system-ui, sans-serif; }
+      body { margin: 0; padding: max(16px, env(safe-area-inset-top)) 16px 32px; max-width: 640px; margin-inline: auto; }
+      h1 { font-size: 1.3rem; margin: 0 0 4px; }
+      h2 { font-size: 1.05rem; margin: 24px 0 8px; }
+      p, li { margin: 4px 0; }
+      .muted { opacity: 0.75; font-size: 0.9rem; }
+      .card { border: 1px solid #8884; border-radius: 10px; padding: 12px; margin: 8px 0; }
+      button, select, input { font: inherit; min-height: 44px; }
+      button { padding: 0 14px; border-radius: 8px; border: 1px solid #0f766e; background: #0f766e; color: #fff; margin: 4px 4px 4px 0; }
+      button.secondary { background: transparent; color: inherit; }
+      input { width: 100%; box-sizing: border-box; padding: 0 8px; }
+      code { word-break: break-all; }
+      .ok { color: #15803d; } .fail { color: #b91c1c; }
+      @media (prefers-color-scheme: dark) { .ok { color: #4ade80; } .fail { color: #f87171; } }
+      table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+      td, th { border-bottom: 1px solid #8884; padding: 4px; text-align: left; vertical-align: top; }
+    </style>
+    <script src="https://accounts.google.com/gsi/client" async></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <h1>Sign-in spike</h1>
+    <p class="muted">Throwaway test page for task 1.6b. It never sends a token anywhere and stores no token, only the email, expiry and outcome of each attempt.</p>
+
+    <div class="card">
+      <p>Platform: <strong id="platform"></strong> · Running as: <strong id="mode"></strong></p>
+      <p class="muted">Redirect URI to register: <code id="redirectUri"></code></p>
+      <label for="clientId">OAuth client ID</label>
+      <input id="clientId" placeholder="….apps.googleusercontent.com" autocomplete="off" />
+    </div>
+
+    <div class="card">
+      <p>Current token: <strong id="current">none</strong></p>
+    </div>
+
+    <h2>A · Google button (popup)</h2>
+    <div id="gisButton"></div>
+
+    <h2>B · One Tap, silent</h2>
+    <button id="gisSilent">Try silent One Tap</button>
+
+    <h2>C · Redirect to Google</h2>
+    <button id="redirectInteractive">Sign in by redirect</button>
+    <button id="redirectSilent" class="secondary">Silent redirect (prompt=none)</button>
+
+    <h2>On launch</h2>
+    <label for="onLaunch" class="muted">Try a silent sign-in automatically each time the app starts</label>
+    <select id="onLaunch">
+      <option value="none">Do nothing</option>
+      <option value="gis-silent">B · silent One Tap</option>
+      <option value="redirect-silent">C · silent redirect</option>
+    </select>
+
+    <h2>Log</h2>
+    <button id="copyLog" class="secondary">Copy log</button>
+    <button id="clearLog" class="secondary">Clear log</button>
+    <table>
+      <thead><tr><th>When</th><th>Method</th><th>Where</th><th>Outcome</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table>
+  </body>
+</html>
