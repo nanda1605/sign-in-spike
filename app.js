@@ -68,8 +68,6 @@ function needClientId() {
 
 // ---- A and B: Google Identity Services -------------------------------------------------------
 
-let gisInitialisedFor = null;
-
 function whenGis(fn) {
   if (window.google && google.accounts && google.accounts.id) return fn();
   let tries = 0;
@@ -84,17 +82,21 @@ function whenGis(fn) {
   }, 200);
 }
 
+// GIS keeps one configuration for the button and One Tap, so the last initialize() decides the
+// callback. Credit each sign-in by Google's select_by instead: 'btn…' values come from a button tap.
 function initGis(autoSelect, method) {
   google.accounts.id.initialize({
     client_id: clientId(),
-    callback: (response) => onToken(`${method} (${response.select_by || 'unknown'})`, response.credential),
+    callback: (response) => {
+      const how = response.select_by || 'unknown';
+      onToken(`${how.startsWith('btn') ? 'A popup button' : method} (${how})`, response.credential);
+    },
     ux_mode: 'popup',
     auto_select: autoSelect,
     cancel_on_tap_outside: false,
     itp_support: true,
     use_fedcm_for_prompt: true,
   });
-  gisInitialisedFor = clientId();
 }
 
 function renderGisButton() {
@@ -114,6 +116,7 @@ function gisSilent(trigger) {
   whenGis(() => {
     const method = `B silent One Tap${trigger ? `, ${trigger}` : ''}`;
     const before = current;
+    let reported = false;
     initGis(true, method);
     try {
       google.accounts.id.prompt((n) => {
@@ -121,14 +124,17 @@ function gisSilent(trigger) {
         const reason = (n.isNotDisplayed && n.isNotDisplayed() && `not displayed: ${n.getNotDisplayedReason()}`) ||
           (n.isSkippedMoment && n.isSkippedMoment() && `skipped: ${n.getSkippedReason()}`) ||
           (n.isDismissedMoment && n.isDismissedMoment() && n.getDismissedReason() !== 'credential_returned' && `dismissed: ${n.getDismissedReason()}`);
-        if (reason) record(method, { ok: false, note: reason });
+        if (reason) {
+          reported = true;
+          record(method, { ok: false, note: reason });
+        }
       });
     } catch (err) {
       record(method, { ok: false, note: `prompt failed: ${err.message}` });
       return;
     }
     setTimeout(() => {
-      if (current === before) record(method, { ok: false, note: 'no token within 15 s' });
+      if (current === before && !reported) record(method, { ok: false, note: 'no token within 15 s' });
       renderGisButton(); // back to the non-auto-select setup for button A
     }, 15000);
   });
@@ -191,14 +197,14 @@ function render() {
   $('log').replaceChildren(
     ...readLog().map((e) => {
       const tr = document.createElement('tr');
-      const outcome = e.ok ? `ok: ${e.email}, until ${new Date(e.expiresAt).toLocaleTimeString()}` : 'failed';
-      const cells = [new Date(e.at).toLocaleString(), e.method, `${e.platform}, ${e.mode}`, `${outcome}${e.note ? ` (${e.note})` : ''}`];
+      const outcome = e.info ? e.note : `${e.ok ? `ok: ${e.email}, until ${new Date(e.expiresAt).toLocaleTimeString()}` : 'failed'}${e.note ? ` (${e.note})` : ''}`;
+      const cells = [new Date(e.at).toLocaleString(), e.method, `${e.platform}, ${e.mode}`, outcome];
       for (const text of cells) {
         const td = document.createElement('td');
         td.textContent = text;
         tr.append(td);
       }
-      tr.lastChild.className = e.ok ? 'ok' : 'fail';
+      if (!e.info) tr.lastChild.className = e.ok ? 'ok' : 'fail';
       return tr;
     }),
   );
@@ -237,12 +243,20 @@ function start() {
   renderGisButton();
   render();
 
-  // Once per launch: sessionStorage is cleared when the app is closed, which also stops a redirect loop.
-  if (!returned && !sessionStorage.getItem('spike.launched')) {
+  // Once per launch: a new session (empty sessionStorage) counts as a launch, which also stops a
+  // redirect loop. The "app started" entry shows each restart, and whether the phone really
+  // started a new session after a force-close; if it did not, the on-launch attempt does not run.
+  if (!returned) {
+    const newSession = !sessionStorage.getItem('spike.launched');
     sessionStorage.setItem('spike.launched', '1');
-    const onLaunch = localStorage.getItem(KEYS.onLaunch);
-    if (onLaunch === 'gis-silent') gisSilent('on launch');
-    if (onLaunch === 'redirect-silent') redirectSignIn(true, 'on launch');
+    const onLaunch = localStorage.getItem(KEYS.onLaunch) || 'none';
+    const runs = newSession && onLaunch !== 'none';
+    record('app started', {
+      info: true,
+      note: `${newSession ? 'new session' : 'same session'}; on launch: ${onLaunch}${onLaunch === 'none' ? '' : runs ? ', running' : ', not run (same session)'}`,
+    });
+    if (runs && onLaunch === 'gis-silent') gisSilent('on launch');
+    if (runs && onLaunch === 'redirect-silent') redirectSignIn(true, 'on launch');
   }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
